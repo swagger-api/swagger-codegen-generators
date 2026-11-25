@@ -372,12 +372,12 @@ public class SpringGeneratorCodegenTest extends AbstractCodegenTest {
 
         final Map<String, Object> props = new HashMap<>();
         props.put(SpringCodegen.SPRING_BOOT4_VERSION, "4.0.9");
-        props.put(SpringCodegen.SPRING_BOOT4_JAVA_VERSION, "21");
+        props.put(SpringCodegen.SPRING_BOOT4_JAVA_VERSION, "17");
         generateSpringPetstore(output, SpringCodegen.SPRING_BOOT_4_LIBRARY, props);
 
         final String pom = read(output, "/pom.xml");
         Assert.assertTrue(matches(pom, "<artifactId>spring-boot-starter-parent</artifactId>\\s*<version>4\\.0\\.9</version>"));
-        Assert.assertTrue(pom.contains("<maven.compiler.release>21</maven.compiler.release>"));
+        Assert.assertTrue(pom.contains("<maven.compiler.release>17</maven.compiler.release>"));
         Assert.assertTrue(pom.contains("<springdoc-version>3.0.3</springdoc-version>"));
 
         folder.delete();
