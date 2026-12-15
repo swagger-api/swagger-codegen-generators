@@ -50,6 +50,8 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
     public static final String PLAY_24 = "play24";
     public static final String PLAY_25 = "play25";
 
+    public static final String SPRING_BOOT_4_RESTCLIENT_LIBRARY = "spring-boot4-restclient";
+
     public static final String RETROFIT_1 = "retrofit";
     public static final String RETROFIT_2 = "retrofit2";
 
@@ -96,7 +98,8 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
         supportedLibraries.put(RETROFIT_1, "HTTP client: OkHttp 2.7.5. JSON processing: Gson 2.3.1 (Retrofit 1.9.0). IMPORTANT NOTE: retrofit1.x is no longer actively maintained so please upgrade to 'retrofit2' instead.");
         supportedLibraries.put(RETROFIT_2, "HTTP client: OkHttp 3.8.0. JSON processing: Gson 2.6.1 (Retrofit 2.3.0). Enable the RxJava adapter using '-DuseRxJava[2]=true'. (RxJava 1.x or 2.x)");
         supportedLibraries.put("resttemplate", "HTTP client: Spring RestTemplate 4.3.9-RELEASE. JSON processing: Jackson 2.9.9");
-        supportedLibraries.put("resteasy", "HTTP client: Resteasy client 3.1.3.Final. JSON processing: Jackson 2.9.9");
+        supportedLibraries.put(SPRING_BOOT_4_RESTCLIENT_LIBRARY, "HTTP client: Spring RestClient (Spring Framework 7, Spring Boot 4, Java 17+). JSON processing: Jackson 3.");
+        supportedLibraries.put("resteasy","HTTP client: Resteasy client 3.1.3.Final. JSON processing: Jackson 2.9.9");
 
         CliOption libraryOption = new CliOption(CodegenConstants.LIBRARY, "library template (sub-template) to use");
         libraryOption.setEnum(supportedLibraries);
@@ -130,6 +133,15 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
         if ("jersey3".equalsIgnoreCase(library)) {
             dateLibrary = "java8";
             additionalProperties.put(JAKARTA, true);
+        }
+        if (isSpringBoot4RestClientLibrary()) {
+            // set before super.processOpts(): AbstractJavaCodegen only defaults the Jackson package when absent
+            dateLibrary = "java8";
+            additionalProperties.put(JAKARTA, true);
+            additionalProperties.put(SpringCodegen.JACKSON3, true);
+            additionalProperties.put(JACKSON_DATABIND_PACKAGE, JACKSON3_DATABIND_PACKAGE);
+            additionalProperties.putIfAbsent(SpringCodegen.SPRING_BOOT4_VERSION, SpringCodegen.DEFAULT_SPRING_BOOT4_VERSION);
+            additionalProperties.putIfAbsent(SpringCodegen.SPRING_BOOT4_JAVA_VERSION, SpringCodegen.DEFAULT_SPRING_BOOT4_JAVA_VERSION);
         }
 
         super.processOpts();
@@ -191,13 +203,16 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
         } else {
             writeOptional(outputFolder, new SupportingFile("build.gradle.mustache", "", "build.gradle"));
         }
-        writeOptional(outputFolder, new SupportingFile("build.sbt.mustache", "", "build.sbt"));
         writeOptional(outputFolder, new SupportingFile("settings.gradle.mustache", "", "settings.gradle"));
-        writeOptional(outputFolder, new SupportingFile("gradle.properties.mustache", "", "gradle.properties"));
-        writeOptional(outputFolder, new SupportingFile("manifest.mustache", projectFolder, "AndroidManifest.xml"));
-        supportingFiles.add(new SupportingFile("travis.mustache", "", ".travis.yml"));
+        // sbt, Android and Travis files are not relevant for the Spring Boot 4 library (it has its own Maven and Gradle build)
+        if (!isSpringBoot4RestClientLibrary()) {
+            writeOptional(outputFolder, new SupportingFile("build.sbt.mustache", "", "build.sbt"));
+            writeOptional(outputFolder, new SupportingFile("gradle.properties.mustache", "", "gradle.properties"));
+            writeOptional(outputFolder, new SupportingFile("manifest.mustache", projectFolder, "AndroidManifest.xml"));
+            supportingFiles.add(new SupportingFile("travis.mustache", "", ".travis.yml"));
+        }
         supportingFiles.add(new SupportingFile("ApiClient.mustache", invokerFolder, "ApiClient.java"));
-        if(!"resttemplate".equals(getLibrary())) {
+        if(!usesSpringRestHttpClient()) {
             supportingFiles.add(new SupportingFile("StringUtil.mustache", invokerFolder, "StringUtil.java"));
         }
 
@@ -226,7 +241,7 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
             apiDocTemplateFiles.remove("api_doc.mustache");
         }
 
-        if (!("feign".equals(getLibrary()) || "resttemplate".equals(getLibrary()) || usesAnyRetrofitLibrary())) {
+        if (!("feign".equals(getLibrary()) || usesSpringRestHttpClient() || usesAnyRetrofitLibrary())) {
             supportingFiles.add(new SupportingFile("apiException.mustache", invokerFolder, "ApiException.java"));
             supportingFiles.add(new SupportingFile("Configuration.mustache", invokerFolder, "Configuration.java"));
             supportingFiles.add(new SupportingFile("Pair.mustache", invokerFolder, "Pair.java"));
@@ -258,7 +273,7 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
             additionalProperties.put("jackson", "true");
         } else if("jersey1".equals(getLibrary())) {
             additionalProperties.put("jackson", "true");
-        } else if("resttemplate".equals(getLibrary())) {
+        } else if(usesSpringRestHttpClient()) {
             additionalProperties.put("jackson", "true");
             supportingFiles.add(new SupportingFile("auth/Authentication.mustache", authFolder, "Authentication.java"));
         } else {
@@ -303,12 +318,22 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
             additionalProperties.remove("gson");
         }
 
-        if (additionalProperties.containsKey("jackson")) {
+        // Jackson 3 ships its own RFC 3339 date handling, the Jackson 2 based helper must not be generated
+        if (additionalProperties.containsKey("jackson") && !isSpringBoot4RestClientLibrary()) {
             supportingFiles.add(new SupportingFile("RFC3339DateFormat.mustache", invokerFolder, "RFC3339DateFormat.java"));
             if ("threetenbp".equals(dateLibrary) && !usePlayWS) {
                 supportingFiles.add(new SupportingFile("CustomInstantDeserializer.mustache", invokerFolder, "CustomInstantDeserializer.java"));
             }
         }
+    }
+
+    private boolean isSpringBoot4RestClientLibrary() {
+        return SPRING_BOOT_4_RESTCLIENT_LIBRARY.equals(getLibrary());
+    }
+
+    /** Libraries built on Spring's own HTTP client abstraction share the same supporting-file layout. */
+    private boolean usesSpringRestHttpClient() {
+        return "resttemplate".equals(getLibrary()) || isSpringBoot4RestClientLibrary();
     }
 
     private boolean usesAnyRetrofitLibrary() {

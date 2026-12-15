@@ -1,0 +1,58 @@
+plugins {
+    id 'java-library'
+}
+
+group = '{{groupId}}'
+version = '{{artifactVersion}}'
+
+repositories {
+    mavenCentral()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = {{springBoot4JavaVersion}}
+    options.encoding = 'UTF-8'
+}
+
+ext {
+    spring_boot_version = "{{springBoot4Version}}"
+    jackson_databind_nullable_version = "0.2.13"
+    {{#useOas2}}
+    swagger_annotations_version = "1.6.14"
+    {{/useOas2}}
+    {{^useOas2}}
+    swagger_annotations_version = "2.2.56"
+    {{/useOas2}}
+}
+
+dependencies {
+    // versions of Spring and Jackson 3 are managed by the Spring Boot BOM
+    api platform("org.springframework.boot:spring-boot-dependencies:$spring_boot_version")
+
+    // HTTP client: Spring RestClient (Spring Framework 7)
+    api "org.springframework.boot:spring-boot-starter-restclient"
+
+    // JSON processing: Jackson 3 (tools.jackson); jackson-annotations stays on com.fasterxml.jackson.annotation
+    api "org.springframework.boot:spring-boot-starter-jackson"
+    api "org.openapitools:jackson-databind-nullable:$jackson_databind_nullable_version"
+    {{#withXml}}
+    api "tools.jackson.dataformat:jackson-dataformat-xml"
+    {{/withXml}}
+
+    {{#useOas2}}
+    api "io.swagger:swagger-annotations:$swagger_annotations_version"
+    {{/useOas2}}
+    {{^useOas2}}
+    api "io.swagger.core.v3:swagger-annotations-jakarta:$swagger_annotations_version"
+    {{/useOas2}}
+    {{#useBeanValidation}}
+    api "org.springframework.boot:spring-boot-starter-validation"
+    {{/useBeanValidation}}
+
+    testImplementation "org.springframework.boot:spring-boot-starter-test"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+    useJUnitPlatform()
+}
