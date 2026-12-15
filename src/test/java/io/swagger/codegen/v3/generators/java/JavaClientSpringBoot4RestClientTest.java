@@ -124,6 +124,19 @@ public class JavaClientSpringBoot4RestClientTest extends AbstractCodegenTest {
         Assert.assertTrue(read(output, "/build.gradle").contains("tools.jackson.dataformat:jackson-dataformat-xml"));
         Assert.assertEquals(filesContaining(output, "import com.fasterxml.jackson.dataformat"), Collections.emptyList());
 
+        // Jackson 3 write feature lives in XmlWriteFeature (ToXmlGenerator.Feature no longer exists)
+        final String apiClient = read(output, API_CLIENT);
+        Assert.assertTrue(apiClient.contains("import tools.jackson.dataformat.xml.XmlWriteFeature;"));
+        Assert.assertTrue(apiClient.contains("XmlWriteFeature.WRITE_XML_DECLARATION"));
+        Assert.assertFalse(apiClient.contains("ToXmlGenerator"));
+
+        // JAXB annotations come from Jakarta, with the API dependency declared in both builds
+        Assert.assertTrue(read(output, "/src/main/java/io/swagger/client/model/Pet.java")
+                .contains("import jakarta.xml.bind.annotation.*;"));
+        Assert.assertEquals(filesContaining(output, "javax.xml.bind"), Collections.emptyList());
+        Assert.assertTrue(read(output, "/pom.xml").contains("<artifactId>jakarta.xml.bind-api</artifactId>"));
+        Assert.assertTrue(read(output, "/build.gradle").contains("jakarta.xml.bind:jakarta.xml.bind-api"));
+
         folder.delete();
     }
 
@@ -142,7 +155,10 @@ public class JavaClientSpringBoot4RestClientTest extends AbstractCodegenTest {
         Assert.assertTrue(read(output, API_CLIENT).contains("import org.springframework.web.client.RestTemplate;"));
         Assert.assertTrue(read(output, "/src/main/java/io/swagger/client/model/Pet.java")
                 .contains("import com.fasterxml.jackson.dataformat.xml.annotation.*;"));
+        Assert.assertTrue(read(output, "/src/main/java/io/swagger/client/model/Pet.java")
+                .contains("import javax.xml.bind.annotation.*;"));
         Assert.assertEquals(filesContaining(output, "import tools.jackson."), Collections.emptyList());
+        Assert.assertEquals(filesContaining(output, "jakarta.xml.bind"), Collections.emptyList());
 
         folder.delete();
     }

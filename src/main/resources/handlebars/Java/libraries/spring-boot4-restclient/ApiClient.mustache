@@ -31,7 +31,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 {{#withXml}}
 import tools.jackson.dataformat.xml.XmlMapper;
-import tools.jackson.dataformat.xml.ser.ToXmlGenerator;
+import tools.jackson.dataformat.xml.XmlWriteFeature;
 {{/withXml}}
 
 import java.io.IOException;
@@ -539,7 +539,7 @@ public class ApiClient {
                 .build();
         {{#withXml}}
         final XmlMapper xmlMapper = XmlMapper.builder()
-                .enable(ToXmlGenerator.Feature.WRITE_XML_DECLARATION)
+                .enable(XmlWriteFeature.WRITE_XML_DECLARATION)
                 .build();
         {{/withXml}}
 
