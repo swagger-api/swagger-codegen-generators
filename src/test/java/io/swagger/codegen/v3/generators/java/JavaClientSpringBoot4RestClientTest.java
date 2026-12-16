@@ -164,6 +164,44 @@ public class JavaClientSpringBoot4RestClientTest extends AbstractCodegenTest {
         folder.delete();
     }
 
+    @Test(description = "the Spring-injected constructor takes a RestClient.Builder and gets the same Jackson 3 and buffering setup")
+    public void testInjectedBuilderIsConfigured() throws Exception {
+        final TemporaryFolder folder = new TemporaryFolder();
+        folder.create();
+        final File output = generatePetstore(folder.getRoot(), LIBRARY, new HashMap<>());
+
+        final String apiClient = read(output, API_CLIENT);
+        Assert.assertTrue(matches(apiClient, "@Autowired\\s+public ApiClient\\(RestClient\\.Builder restClientBuilder\\)"));
+        Assert.assertTrue(apiClient.contains("this.restClient = buildRestClient(restClientBuilder);"));
+        Assert.assertFalse(apiClient.contains("public ApiClient(RestClient restClient)"));
+        Assert.assertTrue(apiClient.contains("this(RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()));"));
+        Assert.assertTrue(apiClient.contains(".bufferContent((uri, method) -> true)"));
+        Assert.assertFalse(apiClient.contains("BufferingClientHttpRequestFactory"));
+
+        folder.delete();
+    }
+
+    @Test(description = "API docs use ApiClient and RestClientException, not the ApiException and Configuration classes of other libraries")
+    public void testApiDocsUseRestClientTypes() throws Exception {
+        final TemporaryFolder folder = new TemporaryFolder();
+        folder.create();
+        final File output = generatePetstore(folder.getRoot(), LIBRARY, new HashMap<>());
+
+        final File docs = new File(output, "docs");
+        final File[] apiDocs = docs.listFiles((dir, name) -> name.endsWith("Api.md"));
+        Assert.assertNotNull(apiDocs);
+        Assert.assertTrue(apiDocs.length > 0);
+        for (File apiDoc : apiDocs) {
+            final String doc = FileUtils.readFileToString(apiDoc, StandardCharsets.UTF_8);
+            Assert.assertFalse(doc.contains("ApiException"), apiDoc.getName());
+            Assert.assertFalse(doc.contains("Configuration.getDefaultApiClient()"), apiDoc.getName());
+            Assert.assertTrue(doc.contains("catch (RestClientException e)"), apiDoc.getName());
+            Assert.assertTrue(doc.contains("ApiClient defaultClient = new ApiClient();"), apiDoc.getName());
+        }
+
+        folder.delete();
+    }
+
     @Test(description = "resttemplate keeps its Jackson 2 output and all build files (regression guard for shared code)")
     public void testRestTemplateKeepsJackson2() throws Exception {
         final TemporaryFolder folder = new TemporaryFolder();
