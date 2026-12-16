@@ -64,7 +64,7 @@ implementation "{{{groupId}}}:{{{artifactId}}}:{{{artifactVersion}}}"
 Please follow the [installation](#installation) instruction and execute the following Java code:
 
 ```java
-{{#apiInfo}}{{#apis}}{{#@first}}{{#operations}}{{#operation}}{{#contents}}{{#@first}}
+{{#apiInfo}}{{#apis}}{{#@first}}{{#operations}}{{#operation}}{{#@first}}{{#contents}}{{#@first}}
 import {{{invokerPackage}}}.*;
 import {{{invokerPackage}}}.auth.*;
 {{#hasModel}}import {{modelPackage}}.*;{{/hasModel}}
@@ -108,7 +108,7 @@ public class {{{classname}}}Example {
         }
     }
 }
-{{/@first}}{{/contents}}{{/operation}}{{/operations}}{{/@first}}{{/apis}}{{/apiInfo}}
+{{/@first}}{{/contents}}{{/@first}}{{/operation}}{{/operations}}{{/@first}}{{/apis}}{{/apiInfo}}
 ```
 
 ## Documentation for API Endpoints

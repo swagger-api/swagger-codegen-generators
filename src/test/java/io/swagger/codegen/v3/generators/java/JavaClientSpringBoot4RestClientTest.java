@@ -195,6 +195,23 @@ public class JavaClientSpringBoot4RestClientTest extends AbstractCodegenTest {
         folder.delete();
     }
 
+    @Test(description = "media types are not HTML-escaped and the README shows one example class")
+    public void testMediaTypesAndReadmeExample() throws Exception {
+        final TemporaryFolder folder = new TemporaryFolder();
+        folder.create();
+        final File output = generate(folder.getRoot(), "src/test/resources/3_0_0/spring-boot4-restclient-media-types.yaml");
+
+        final String itemApi = read(output, "/src/main/java/io/swagger/client/api/ItemApi.java");
+        Assert.assertTrue(itemApi.contains("\"application/xml; charset=utf-8\", \"application/json; charset=utf-8\""), itemApi);
+        Assert.assertTrue(itemApi.contains("\"application/json; charset=utf-8\""), itemApi);
+        Assert.assertFalse(itemApi.contains("&#x3D;"), itemApi);
+
+        final String readme = read(output, "/README.md");
+        Assert.assertEquals(count(readme, "public class ItemApiExample"), 1, readme);
+
+        folder.delete();
+    }
+
     @Test(description = "API docs use ApiClient and RestClientException, not the ApiException and Configuration classes of other libraries")
     public void testApiDocsUseRestClientTypes() throws Exception {
         final TemporaryFolder folder = new TemporaryFolder();
@@ -237,6 +254,24 @@ public class JavaClientSpringBoot4RestClientTest extends AbstractCodegenTest {
         Assert.assertEquals(filesContaining(output, "jakarta.xml.bind"), Collections.emptyList());
 
         folder.delete();
+    }
+
+    private static File generate(File output, String spec) {
+        final CodegenConfigurator configurator = new CodegenConfigurator()
+            .setLang("java")
+            .setLibrary(LIBRARY)
+            .setInputSpecURL(spec)
+            .setOutputDir(output.getAbsolutePath());
+        new DefaultGenerator().opts(configurator.toClientOptInput()).generate();
+        return output;
+    }
+
+    private static int count(String text, String needle) {
+        int count = 0;
+        for (int i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + needle.length())) {
+            count++;
+        }
+        return count;
     }
 
     private static File generatePetstore(File output, String library, Map<String, Object> additionalProperties) {

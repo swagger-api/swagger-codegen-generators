@@ -1,0 +1,45 @@
+openapi: 3.0.1
+info:
+  title: Media types
+  description: Media type parameters and several operations for the spring-boot4-restclient library tests.
+  version: 1.0.0
+servers:
+  - url: http://localhost/v2
+paths:
+  /items:
+    post:
+      tags:
+        - item
+      operationId: createItem
+      requestBody:
+        content:
+          application/xml; charset=utf-8:
+            schema:
+              $ref: '#/components/schemas/Item'
+          application/json; charset=utf-8:
+            schema:
+              $ref: '#/components/schemas/Item'
+        required: true
+      responses:
+        '200':
+          description: created
+    get:
+      tags:
+        - item
+      operationId: listItems
+      responses:
+        '200':
+          description: items
+          content:
+            application/json; charset=utf-8:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+components:
+  schemas:
+    Item:
+      type: object
+      properties:
+        name:
+          type: string
