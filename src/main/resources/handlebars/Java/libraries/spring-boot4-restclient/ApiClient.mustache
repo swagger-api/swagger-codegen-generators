@@ -27,6 +27,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 {{#withXml}}
@@ -36,6 +37,7 @@ import tools.jackson.dataformat.xml.XmlWriteFeature;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.text.ParseException;
@@ -45,9 +47,13 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.TimeZone;
 
 import {{invokerPackage}}.auth.Authentication;
@@ -246,6 +252,9 @@ public class ApiClient {
     /**
      * Enable or disable logging of requests and responses.
      * The underlying {@link RestClient} is rebuilt with (or without) a logging interceptor.
+     * Credentials are masked in the log: the Authorization, Proxy-Authorization, Cookie and Set-Cookie headers,
+     * and the header or query parameter of every {@link ApiKeyAuth}. Request and response bodies are logged in full,
+     * so do not enable debugging where they may contain secrets.
      * @param debugging true to enable debugging
      */
     public void setDebugging(boolean debugging) {
@@ -481,12 +490,7 @@ public class ApiClient {
     public <T> ResponseEntity<T> invokeAPI(String path, HttpMethod method, MultiValueMap<String, String> queryParams, Object body, HttpHeaders headerParams, MultiValueMap<String, Object> formParams, List<MediaType> accept, MediaType contentType, String[] authNames, ParameterizedTypeReference<T> returnType) throws RestClientException {
         updateParamsForAuth(authNames, queryParams, headerParams);
 
-        final UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(basePath).path(path);
-        if (queryParams != null) {
-            builder.queryParams(queryParams);
-        }
-
-        final RestClient.RequestBodySpec requestSpec = restClient.method(method).uri(builder.build().toUri());
+        final RestClient.RequestBodySpec requestSpec = restClient.method(method).uri(buildUri(path, queryParams));
         if (accept != null) {
             requestSpec.accept(accept.toArray(new MediaType[0]));
         }
@@ -554,6 +558,27 @@ public class ApiClient {
     }
 
     /**
+     * Builds the request URI. The path arrives already encoded (the API classes encode path variables);
+     * query names and values are encoded strictly here, so characters such as '&amp;', '=' and '+' in a value
+     * cannot change the meaning of the query string. {@link UriComponentsBuilder#encode()} would leave '+' alone,
+     * which servers decode as a space.
+     */
+    private URI buildUri(String path, MultiValueMap<String, String> queryParams) {
+        final UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(basePath).path(path);
+        if (queryParams != null && !queryParams.isEmpty()) {
+            final List<String> pairs = new ArrayList<String>();
+            for (Entry<String, List<String>> entry : queryParams.entrySet()) {
+                final String name = UriUtils.encode(entry.getKey(), StandardCharsets.UTF_8);
+                for (String value : entry.getValue()) {
+                    pairs.add(value == null ? name : name + "=" + UriUtils.encode(value, StandardCharsets.UTF_8));
+                }
+            }
+            builder.query(String.join("&", pairs));
+        }
+        return builder.build(true).toUri();
+    }
+
+    /**
      * Update query and header parameters based on authentication settings.
      *
      * @param authNames The authentications to apply
@@ -570,8 +595,53 @@ public class ApiClient {
         }
     }
 
-    private static class ApiClientHttpRequestInterceptor implements ClientHttpRequestInterceptor {
-        private static final Logger log = LoggerFactory.getLogger(ApiClientHttpRequestInterceptor.class);
+    private static final String MASKED_VALUE = "MASKED";
+    private static final Set<String> SENSITIVE_HEADERS = Set.of("authorization", "proxy-authorization", "cookie", "set-cookie");
+
+    /** Names of the headers (location "header") or query parameters (location "query") that carry an API key. */
+    private Set<String> apiKeyNames(String location) {
+        final Set<String> names = new HashSet<String>();
+        for (Authentication auth : authentications.values()) {
+            if (auth instanceof ApiKeyAuth && location.equals(((ApiKeyAuth) auth).getLocation())) {
+                names.add(((ApiKeyAuth) auth).getParamName().toLowerCase(Locale.ROOT));
+            }
+        }
+        return names;
+    }
+
+    private Map<String, List<String>> maskHeaders(HttpHeaders headers) {
+        final Set<String> apiKeyHeaders = apiKeyNames("header");
+        final Map<String, List<String>> masked = new LinkedHashMap<String, List<String>>();
+        for (String name : headers.headerNames()) {
+            final String lowerName = name.toLowerCase(Locale.ROOT);
+            if (SENSITIVE_HEADERS.contains(lowerName) || apiKeyHeaders.contains(lowerName)) {
+                masked.put(name, Collections.singletonList(MASKED_VALUE));
+            } else {
+                masked.put(name, headers.get(name));
+            }
+        }
+        return masked;
+    }
+
+    private String maskUri(URI uri) {
+        final String rawQuery = uri.getRawQuery();
+        final Set<String> apiKeyParams = apiKeyNames("query");
+        if (rawQuery == null || apiKeyParams.isEmpty()) {
+            return uri.toString();
+        }
+        final List<String> pairs = new ArrayList<String>();
+        for (String pair : rawQuery.split("&")) {
+            final int separator = pair.indexOf('=');
+            final String name = separator < 0 ? pair : pair.substring(0, separator);
+            final boolean sensitive = apiKeyParams.contains(UriUtils.decode(name, StandardCharsets.UTF_8).toLowerCase(Locale.ROOT));
+            pairs.add(sensitive && separator >= 0 ? name + "=" + MASKED_VALUE : pair);
+        }
+        final String uriString = uri.toString();
+        return uriString.substring(0, uriString.indexOf('?')) + "?" + String.join("&", pairs);
+    }
+
+    private class ApiClientHttpRequestInterceptor implements ClientHttpRequestInterceptor {
+        private final Logger log = LoggerFactory.getLogger(ApiClientHttpRequestInterceptor.class);
 
         @Override
         public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
@@ -582,16 +652,16 @@ public class ApiClient {
         }
 
         private void logRequest(HttpRequest request, byte[] body) {
-            log.info("URI: {}", request.getURI());
+            log.info("URI: {}", maskUri(request.getURI()));
             log.info("HTTP Method: {}", request.getMethod());
-            log.info("HTTP Headers: {}", request.getHeaders());
+            log.info("HTTP Headers: {}", maskHeaders(request.getHeaders()));
             log.info("Request Body: {}", new String(body, StandardCharsets.UTF_8));
         }
 
         private void logResponse(ClientHttpResponse response) throws IOException {
             log.info("HTTP Status Code: {}", response.getStatusCode().value());
             log.info("Status Text: {}", response.getStatusText());
-            log.info("HTTP Headers: {}", response.getHeaders());
+            log.info("HTTP Headers: {}", maskHeaders(response.getHeaders()));
             log.info("Response Body: {}", bodyToString(response.getBody()));
         }
 

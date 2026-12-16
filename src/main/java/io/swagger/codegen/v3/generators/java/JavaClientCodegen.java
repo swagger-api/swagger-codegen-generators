@@ -135,13 +135,7 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
             additionalProperties.put(JAKARTA, true);
         }
         if (isSpringBoot4RestClientLibrary()) {
-            // set before super.processOpts(): AbstractJavaCodegen only defaults the Jackson package when absent
-            dateLibrary = "java8";
-            additionalProperties.put(JAKARTA, true);
-            additionalProperties.put(SpringCodegen.JACKSON3, true);
-            additionalProperties.put(JACKSON_DATABIND_PACKAGE, JACKSON3_DATABIND_PACKAGE);
-            additionalProperties.putIfAbsent(SpringCodegen.SPRING_BOOT4_VERSION, SpringCodegen.DEFAULT_SPRING_BOOT4_VERSION);
-            additionalProperties.putIfAbsent(SpringCodegen.SPRING_BOOT4_JAVA_VERSION, SpringCodegen.DEFAULT_SPRING_BOOT4_JAVA_VERSION);
+            applySpringBoot4RestClientDefaults();
         }
 
         super.processOpts();
@@ -206,10 +200,7 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
         writeOptional(outputFolder, new SupportingFile("settings.gradle.mustache", "", "settings.gradle"));
         // sbt, Android and Travis files are not relevant for the Spring Boot 4 library (it has its own Maven and Gradle build)
         if (!isSpringBoot4RestClientLibrary()) {
-            writeOptional(outputFolder, new SupportingFile("build.sbt.mustache", "", "build.sbt"));
-            writeOptional(outputFolder, new SupportingFile("gradle.properties.mustache", "", "gradle.properties"));
-            writeOptional(outputFolder, new SupportingFile("manifest.mustache", projectFolder, "AndroidManifest.xml"));
-            supportingFiles.add(new SupportingFile("travis.mustache", "", ".travis.yml"));
+            addSbtAndroidAndTravisFiles();
         }
         supportingFiles.add(new SupportingFile("ApiClient.mustache", invokerFolder, "ApiClient.java"));
         if(!usesSpringRestHttpClient()) {
@@ -325,6 +316,26 @@ public class JavaClientCodegen extends AbstractJavaCodegen implements BeanValida
                 supportingFiles.add(new SupportingFile("CustomInstantDeserializer.mustache", invokerFolder, "CustomInstantDeserializer.java"));
             }
         }
+    }
+
+    /**
+     * Defaults for the Spring Boot 4 RestClient library. Must run before {@code super.processOpts()}:
+     * AbstractJavaCodegen only defaults the Jackson package when it is absent.
+     */
+    private void applySpringBoot4RestClientDefaults() {
+        dateLibrary = "java8";
+        additionalProperties.put(JAKARTA, true);
+        additionalProperties.put(SpringCodegen.JACKSON3, true);
+        additionalProperties.put(JACKSON_DATABIND_PACKAGE, JACKSON3_DATABIND_PACKAGE);
+        additionalProperties.putIfAbsent(SpringCodegen.SPRING_BOOT4_VERSION, SpringCodegen.DEFAULT_SPRING_BOOT4_VERSION);
+        additionalProperties.putIfAbsent(SpringCodegen.SPRING_BOOT4_JAVA_VERSION, SpringCodegen.DEFAULT_SPRING_BOOT4_JAVA_VERSION);
+    }
+
+    private void addSbtAndroidAndTravisFiles() {
+        writeOptional(outputFolder, new SupportingFile("build.sbt.mustache", "", "build.sbt"));
+        writeOptional(outputFolder, new SupportingFile("gradle.properties.mustache", "", "gradle.properties"));
+        writeOptional(outputFolder, new SupportingFile("manifest.mustache", projectFolder, "AndroidManifest.xml"));
+        supportingFiles.add(new SupportingFile("travis.mustache", "", ".travis.yml"));
     }
 
     private boolean isSpringBoot4RestClientLibrary() {

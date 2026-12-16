@@ -109,6 +109,30 @@ public class JavaClientSpringBoot4RestClientTest extends AbstractCodegenTest {
         customFolder.delete();
     }
 
+    @Test(description = "query values are encoded strictly, path variables are encoded and debug logging masks credentials")
+    public void testUriEncodingAndLogMasking() throws Exception {
+        final TemporaryFolder folder = new TemporaryFolder();
+        folder.create();
+        final File output = generatePetstore(folder.getRoot(), LIBRARY, new HashMap<>());
+
+        final String apiClient = read(output, API_CLIENT);
+        Assert.assertTrue(apiClient.contains("UriUtils.encode(value, StandardCharsets.UTF_8)"));
+        Assert.assertTrue(apiClient.contains("builder.build(true).toUri()"));
+        Assert.assertFalse(apiClient.contains("builder.build().toUri()"));
+        for (String sensitive : new String[]{"\"authorization\"", "\"proxy-authorization\"", "\"cookie\"", "\"set-cookie\""}) {
+            Assert.assertTrue(apiClient.contains(sensitive), sensitive);
+        }
+        Assert.assertTrue(apiClient.contains("maskHeaders(request.getHeaders())"));
+        Assert.assertTrue(apiClient.contains("maskHeaders(response.getHeaders())"));
+        Assert.assertTrue(apiClient.contains("maskUri(request.getURI())"));
+        Assert.assertFalse(apiClient.contains("log.info(\"HTTP Headers: {}\", request.getHeaders())"));
+
+        Assert.assertTrue(read(output, "/src/main/java/io/swagger/client/api/PetApi.java")
+                .contains("UriComponentsBuilder.fromPath(\"/pet/{petId}\").encode().buildAndExpand(uriVariables)"));
+
+        folder.delete();
+    }
+
     @Test(description = "withXml switches model and build to Jackson 3 XML")
     public void testWithXml() throws Exception {
         final TemporaryFolder folder = new TemporaryFolder();

@@ -116,7 +116,7 @@ public class {{classname}} {
         uriVariables.put("{{baseName}}", {{{paramName}}});
         {{/pathParams}}
         {{/hasPathParams}}
-        String {{localVariablePrefix}}path = UriComponentsBuilder.fromPath("{{{path}}}"){{#hasPathParams}}.buildAndExpand(uriVariables){{/hasPathParams}}{{^hasPathParams}}.build(){{/hasPathParams}}.toUriString();
+        String {{localVariablePrefix}}path = UriComponentsBuilder.fromPath("{{{path}}}").encode(){{#hasPathParams}}.buildAndExpand(uriVariables){{/hasPathParams}}{{^hasPathParams}}.build(){{/hasPathParams}}.toUriString();
         
         final MultiValueMap<String, String> {{localVariablePrefix}}queryParams = new LinkedMultiValueMap<String, String>();
         final HttpHeaders {{localVariablePrefix}}headerParams = new HttpHeaders();
