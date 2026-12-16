@@ -18,11 +18,16 @@ import java.io.Serializable;
 {{/serializableModel}}
 {{#jackson}}
 {{#withXml}}
-import com.fasterxml.jackson.dataformat.xml.annotation.*;
+import {{jacksonDatabindPackage}}.dataformat.xml.annotation.*;
 {{/withXml}}
 {{/jackson}}
 {{#withXml}}
+{{#jackson3}}
+import jakarta.xml.bind.annotation.*;
+{{/jackson3}}
+{{^jackson3}}
 import javax.xml.bind.annotation.*;
+{{/jackson3}}
 {{/withXml}}
 {{#parcelableModel}}
 import android.os.Parcelable;
