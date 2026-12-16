@@ -68,6 +68,8 @@ public class SpringCodegen extends AbstractJavaCodegen implements BeanValidation
     public static final String SPRING_BOOT_VERSION = "springBootVersion";
     public static final String SPRING_BOOT3_VERSION = "springBoot3Version";
     public static final String SPRING_BOOT3_JAVA_VERSION = "springBoot3JavaVersion";
+    public static final String DEFAULT_SPRING_BOOT4_VERSION = "4.1.3";
+    public static final String DEFAULT_SPRING_BOOT4_JAVA_VERSION = "17";
     public static final String SPRING_BOOT4_VERSION = "springBoot4Version";
     public static final String SPRING_BOOT4_JAVA_VERSION = "springBoot4JavaVersion";
     public static final String SPRINGDOC_VERSION = "springdocVersion";
@@ -105,8 +107,8 @@ public class SpringCodegen extends AbstractJavaCodegen implements BeanValidation
     protected String springBootVersion = "2.1.16.RELEASE";
     protected String springBoot3Version = "3.4.2";
     protected String springBoot3JavaVersion = "21";
-    protected String springBoot4Version = "4.1.3";
-    protected String springBoot4JavaVersion = "17";
+    protected String springBoot4Version = DEFAULT_SPRING_BOOT4_VERSION;
+    protected String springBoot4JavaVersion = DEFAULT_SPRING_BOOT4_JAVA_VERSION;
     protected boolean throwsException = false;
     private boolean notNullJacksonAnnotation = false;
     protected String validationMode = VALIDATION_MODE_STRICT;
