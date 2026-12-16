@@ -181,6 +181,20 @@ public class JavaClientSpringBoot4RestClientTest extends AbstractCodegenTest {
         folder.delete();
     }
 
+    @Test(description = "wildcard request content types such as */* are never sent as Content-Type")
+    public void testWildcardContentTypeFallsBackToJson() throws Exception {
+        final TemporaryFolder folder = new TemporaryFolder();
+        folder.create();
+        final File output = generatePetstore(folder.getRoot(), LIBRARY, new HashMap<>());
+
+        final String apiClient = read(output, API_CLIENT);
+        Assert.assertTrue(apiClient.contains("if (mediaType.isWildcardType() || mediaType.isWildcardSubtype()) {"));
+        Assert.assertTrue(apiClient.contains("return firstConcrete != null ? firstConcrete : MediaType.APPLICATION_JSON;"));
+        Assert.assertFalse(apiClient.contains("return MediaType.parseMediaType(contentTypes[0]);"));
+
+        folder.delete();
+    }
+
     @Test(description = "API docs use ApiClient and RestClientException, not the ApiException and Configuration classes of other libraries")
     public void testApiDocsUseRestClientTypes() throws Exception {
         final TemporaryFolder folder = new TemporaryFolder();
